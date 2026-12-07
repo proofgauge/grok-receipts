@@ -1,0 +1,327 @@
+{
+  "claim_match_rate": 0.7,
+  "claims": [
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "Auto Review is on by default."
+        }
+      ],
+      "id": "C1",
+      "requirement": "R1",
+      "result": "match",
+      "source": "S1",
+      "statement": "Auto Review is on by default.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "An approval controls the proposed action. It does not reverse work already completed."
+        }
+      ],
+      "id": "C2",
+      "requirement": "R2",
+      "result": "match",
+      "source": "S1",
+      "statement": "Approval does not undo completed work.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "Teaching records visible computer interaction for up to ten minutes."
+        }
+      ],
+      "id": "C3",
+      "requirement": "R3",
+      "result": "match",
+      "source": "S2",
+      "statement": "Up to ten minutes.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "checks": [
+        {
+          "kind": "number",
+          "result": "mismatch",
+          "scope": "page",
+          "value": "30"
+        }
+      ],
+      "id": "C4",
+      "requirement": "R3",
+      "result": "mismatch",
+      "source": "S2",
+      "statement": "Up to 30 minutes. [planted error]",
+      "tier": "primary",
+      "url": "https://docs.grok.com/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "mismatch",
+          "value": "The sandbox is on by default."
+        }
+      ],
+      "id": "C5",
+      "requirement": "R4",
+      "result": "mismatch",
+      "source": "S4",
+      "statement": "Sandbox is on by default. [planted error]",
+      "tier": "primary",
+      "url": "https://docs.grok.com/build/features/sandbox"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "It applies to the two events that gate what happens next, PreToolUse and UserPromptSubmit"
+        }
+      ],
+      "id": "C6",
+      "requirement": "R5",
+      "result": "match",
+      "source": "S5",
+      "statement": "failClosed applies to PreToolUse and UserPromptSubmit.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/build/features/hooks"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "Subagents are independent child sessions with their own context."
+        }
+      ],
+      "id": "C7",
+      "requirement": "R6",
+      "result": "match",
+      "source": "S3",
+      "statement": "Subagents have their own context.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/build/features/subagents"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "Last updated: November 23, 2026"
+        },
+        {
+          "kind": "number",
+          "result": "match",
+          "scope": "quote",
+          "value": "23"
+        },
+        {
+          "kind": "number",
+          "result": "match",
+          "scope": "quote",
+          "value": "2026"
+        }
+      ],
+      "id": "C8",
+      "requirement": "R6",
+      "result": "match",
+      "source": "S3",
+      "statement": "Page last updated November 23, 2026.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/build/features/subagents"
+    },
+    {
+      "checks": [
+        {
+          "kind": "quote",
+          "result": "match",
+          "value": "Enforced on Linux only; no-op on macOS for read-only / strict"
+        }
+      ],
+      "id": "C9",
+      "requirement": "R7",
+      "result": "match",
+      "source": "S4",
+      "statement": "Linux only.",
+      "tier": "primary",
+      "url": "https://docs.grok.com/build/features/sandbox"
+    },
+    {
+      "checks": [],
+      "id": "C10",
+      "note": "no quote or number to check; a person must read the source",
+      "requirement": "R8",
+      "result": "unverifiable",
+      "source": "S2",
+      "statement": "Skills are shared by all of your Bots (paraphrase).",
+      "tier": "primary",
+      "url": "https://docs.grok.com/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "checks": [],
+      "id": "C11",
+      "note": "price not stated on the pages that were read",
+      "requirement": "R9",
+      "result": "not_found",
+      "source": null,
+      "statement": "",
+      "tier": null
+    }
+  ],
+  "counts": {
+    "match": 7,
+    "mismatch": 2,
+    "not_found": 1,
+    "unverifiable": 1
+  },
+  "format": "grok-receipts/ledger@1",
+  "normalization_version": "1",
+  "problems": [
+    "claim C4: mismatch",
+    "claim C5: mismatch",
+    "claim C10: unverifiable"
+  ],
+  "report_id": "demo-grok-docs-2026-12-07",
+  "requirements": [
+    {
+      "claims": [
+        "C1"
+      ],
+      "has_answer": true,
+      "id": "R1",
+      "labels": [],
+      "question": "Is Auto Review on by default?"
+    },
+    {
+      "claims": [
+        "C2"
+      ],
+      "has_answer": true,
+      "id": "R2",
+      "labels": [],
+      "question": "Does an approval reverse completed work?"
+    },
+    {
+      "claims": [
+        "C3",
+        "C4"
+      ],
+      "has_answer": true,
+      "id": "R3",
+      "labels": [],
+      "question": "How long can Teach a task record?"
+    },
+    {
+      "claims": [
+        "C5"
+      ],
+      "has_answer": true,
+      "id": "R4",
+      "labels": [],
+      "question": "Is the Grok Build sandbox on by default?"
+    },
+    {
+      "claims": [
+        "C6"
+      ],
+      "has_answer": true,
+      "id": "R5",
+      "labels": [],
+      "question": "Which events does failClosed apply to?"
+    },
+    {
+      "claims": [
+        "C7",
+        "C8"
+      ],
+      "has_answer": true,
+      "id": "R6",
+      "labels": [],
+      "question": "Do subagents share the parent's context?"
+    },
+    {
+      "claims": [
+        "C9"
+      ],
+      "has_answer": true,
+      "id": "R7",
+      "labels": [],
+      "question": "Where is sandbox child-network blocking enforced?"
+    },
+    {
+      "claims": [
+        "C10"
+      ],
+      "has_answer": true,
+      "id": "R8",
+      "labels": [],
+      "question": "Are skills shared across Bots?"
+    },
+    {
+      "claims": [
+        "C11"
+      ],
+      "has_answer": true,
+      "id": "R9",
+      "labels": [
+        "answered_as_not_found"
+      ],
+      "question": "What is the monthly price of Grok Bot?"
+    }
+  ],
+  "sources": [
+    {
+      "fetched_at": "2026-12-06T19:23:49Z",
+      "http_status": 200,
+      "id": "S1",
+      "path": "sources/S1.txt",
+      "sha256": "288d9c226ee930a8456124922319c319835cbf1141402796c02951697d529991",
+      "url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy"
+    },
+    {
+      "fetched_at": "2026-12-06T19:23:49Z",
+      "http_status": 200,
+      "id": "S2",
+      "path": "sources/S2.txt",
+      "sha256": "a688df4289f2467b01985f39ec59f688fdecd6d39abb38cfcce11be92abec367",
+      "url": "https://docs.grok.com/grok-bot/skills-routines-and-automations"
+    },
+    {
+      "fetched_at": "2026-12-06T19:23:51Z",
+      "http_status": 200,
+      "id": "S3",
+      "path": "sources/S3.txt",
+      "sha256": "bf325f31e2cf0668a3f17d7c06d8283c4d7a9abffc8c027f64a1067e64aa216b",
+      "url": "https://docs.grok.com/build/features/subagents"
+    },
+    {
+      "fetched_at": "2026-12-06T19:23:53Z",
+      "http_status": 200,
+      "id": "S4",
+      "path": "sources/S4.txt",
+      "sha256": "8bb84ebf4cc7a876b8df3e6a72dc267734d2c95cd35a3bddcb287ce61d54fd4d",
+      "url": "https://docs.grok.com/build/features/sandbox"
+    },
+    {
+      "fetched_at": "2026-12-06T19:23:53Z",
+      "http_status": 200,
+      "id": "S5",
+      "path": "sources/S5.txt",
+      "sha256": "fb0594e7b86ad1467705ac3113204ee8b2b7d9a89d0f0177f91975b060fe4467",
+      "url": "https://docs.grok.com/build/features/hooks"
+    }
+  ],
+  "verdict": "needs_fix"
+}

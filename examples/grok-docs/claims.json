@@ -1,0 +1,27 @@
+{
+  "report_id": "demo-grok-docs-2026-12-07",
+  "requirements": [
+    {"id": "R1", "question": "Is Auto Review on by default?"},
+    {"id": "R2", "question": "Does an approval reverse completed work?"},
+    {"id": "R3", "question": "How long can Teach a task record?"},
+    {"id": "R4", "question": "Is the Grok Build sandbox on by default?"},
+    {"id": "R5", "question": "Which events does failClosed apply to?"},
+    {"id": "R6", "question": "Do subagents share the parent's context?"},
+    {"id": "R7", "question": "Where is sandbox child-network blocking enforced?"},
+    {"id": "R8", "question": "Are skills shared across Bots?"},
+    {"id": "R9", "question": "What is the monthly price of Grok Bot?"}
+  ],
+  "claims": [
+    {"id": "C1", "requirement": "R1", "source": "S1", "tier": "primary", "statement": "Auto Review is on by default.", "quote": "Auto Review is on by default."},
+    {"id": "C2", "requirement": "R2", "source": "S1", "tier": "primary", "statement": "Approval does not undo completed work.", "quote": "An approval controls the proposed action. It does not reverse work already completed."},
+    {"id": "C3", "requirement": "R3", "source": "S2", "tier": "primary", "statement": "Up to ten minutes.", "quote": "Teaching records visible computer interaction for up to ten minutes."},
+    {"id": "C4", "requirement": "R3", "source": "S2", "tier": "primary", "statement": "Up to 30 minutes. [planted error]", "numbers": ["30"]},
+    {"id": "C5", "requirement": "R4", "source": "S4", "tier": "primary", "statement": "Sandbox is on by default. [planted error]", "quote": "The sandbox is on by default."},
+    {"id": "C6", "requirement": "R5", "source": "S5", "tier": "primary", "statement": "failClosed applies to PreToolUse and UserPromptSubmit.", "quote": "It applies to the two events that gate what happens next, PreToolUse and UserPromptSubmit"},
+    {"id": "C7", "requirement": "R6", "source": "S3", "tier": "primary", "statement": "Subagents have their own context.", "quote": "Subagents are independent child sessions with their own context."},
+    {"id": "C8", "requirement": "R6", "source": "S3", "tier": "primary", "statement": "Page last updated November 23, 2026.", "quote": "Last updated: November 23, 2026", "numbers": ["23", "2026"]},
+    {"id": "C9", "requirement": "R7", "source": "S4", "tier": "primary", "statement": "Linux only.", "quote": "Enforced on Linux only; no-op on macOS for read-only / strict"},
+    {"id": "C10", "requirement": "R8", "source": "S2", "tier": "primary", "statement": "Skills are shared by all of your Bots (paraphrase)."},
+    {"id": "C11", "requirement": "R9", "status": "not_found", "note": "price not stated on the pages that were read"}
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://docs.grok.com/grok-bot/approvals-security-and-privacy",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T19:23:49Z",
+      "path": "sources/S1.txt",
+      "sha256": "288d9c226ee930a8456124922319c319835cbf1141402796c02951697d529991"
+    },
+    {
+      "id": "S2",
+      "url": "https://docs.grok.com/grok-bot/skills-routines-and-automations",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T19:23:49Z",
+      "path": "sources/S2.txt",
+      "sha256": "a688df4289f2467b01985f39ec59f688fdecd6d39abb38cfcce11be92abec367"
+    },
+    {
+      "id": "S3",
+      "url": "https://docs.grok.com/build/features/subagents",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T19:23:51Z",
+      "path": "sources/S3.txt",
+      "sha256": "bf325f31e2cf0668a3f17d7c06d8283c4d7a9abffc8c027f64a1067e64aa216b"
+    },
+    {
+      "id": "S4",
+      "url": "https://docs.grok.com/build/features/sandbox",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T19:23:53Z",
+      "path": "sources/S4.txt",
+      "sha256": "8bb84ebf4cc7a876b8df3e6a72dc267734d2c95cd35a3bddcb287ce61d54fd4d"
+    },
+    {
+      "id": "S5",
+      "url": "https://docs.grok.com/build/features/hooks",
+      "http_status": 200,
+      "fetched_at": "2026-12-06T19:23:53Z",
+      "path": "sources/S5.txt",
+      "sha256": "fb0594e7b86ad1467705ac3113204ee8b2b7d9a89d0f0177f91975b060fe4467"
+    }
+  ]
+}

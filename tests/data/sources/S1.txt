@@ -1,0 +1,4 @@
+Example Docs
+Routines can run on a schedule. A test run performs real work.
+The plan includes 1,000 requests per day and a 7% discount.
+“Smart quotes” and full-width ＡＢＣ 123 are normalized.
