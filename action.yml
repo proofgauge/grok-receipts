@@ -1,0 +1,97 @@
+name: grok-receipts
+description: Check that quotes and numbers in a report really appear in the cited sources. No API key, no model.
+author: proofgauge
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  claims:
+    description: Path to claims.json (relative to the workspace).
+    required: true
+  sources:
+    description: Path to sources.json (relative to the workspace).
+    required: true
+  out:
+    description: Directory where ledger.md, ledger.json and receipts.zip are written.
+    required: false
+    default: receipts
+  refetch:
+    description: If true, fetch each source URL again before verifying (the only step that uses the network).
+    required: false
+    default: "false"
+  min_match_rate:
+    description: Fail the job if the claim match rate (excluding declared not-found claims) is below this value (0 to 1).
+    required: false
+    default: "1.0"
+  fail_on_mismatch:
+    description: If true, fail the job when any claim result is mismatch.
+    required: false
+    default: "true"
+  upload_artifact:
+    description: If true, upload the output directory as a workflow artifact.
+    required: false
+    default: "true"
+  artifact_name:
+    description: Name of the uploaded artifact.
+    required: false
+    default: receipts
+  comment_on_pr:
+    description: If true, post a summary comment on the pull request. Uses github_token only.
+    required: false
+    default: "false"
+  github_token:
+    description: >-
+      Token used only when comment_on_pr is true. Defaults to github.token.
+      No other secrets are used. The workflow needs pull-requests write permission.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  match_rate:
+    description: Claim match rate, or empty if there were no checkable claims.
+    value: ${{ steps.verify.outputs.match_rate }}
+  mismatch_count:
+    description: Number of claims whose result is mismatch.
+    value: ${{ steps.verify.outputs.mismatch_count }}
+  verdict:
+    description: pass or needs_fix (ledger verdict, independent of the job's fail threshold).
+    value: ${{ steps.verify.outputs.verdict }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Verify claims
+      id: verify
+      shell: bash
+      env:
+        INPUT_CLAIMS: ${{ inputs.claims }}
+        INPUT_SOURCES: ${{ inputs.sources }}
+        INPUT_OUT: ${{ inputs.out }}
+        INPUT_REFETCH: ${{ inputs.refetch }}
+        INPUT_MIN_MATCH_RATE: ${{ inputs.min_match_rate }}
+        INPUT_FAIL_ON_MISMATCH: ${{ inputs.fail_on_mismatch }}
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: python3 "${{ github.action_path }}/action/run.py"
+    - name: Upload ledger artifact
+      if: ${{ always() && inputs.upload_artifact == 'true' }}
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ inputs.out }}
+        if-no-files-found: warn
+    - name: Comment on pull request
+      if: ${{ always() && inputs.comment_on_pr == 'true' }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github_token }}
+        INPUT_OUT: ${{ inputs.out }}
+      run: python3 "${{ github.action_path }}/action/comment.py"
+    - name: Fail the job when verification failed
+      if: ${{ always() && steps.verify.outcome == 'failure' }}
+      shell: bash
+      run: exit 1

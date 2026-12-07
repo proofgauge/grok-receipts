@@ -6,9 +6,10 @@ import json
 import urllib.request
 from pathlib import Path
 
+from . import __version__
 from .htmltext import html_to_text
 
-UA = "grok-receipts/0.1 (+deterministic source check)"
+UA = f"grok-receipts/{__version__} (+deterministic source check)"
 
 
 def fetch(url: str, source_id: str, sources_json, timeout=30):

@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://example.org/docs/example-source",
+      "path": "sources/S1.txt",
+      "sha256": "f9c4566694fd26ff2222164b0b1326e8d4bcf589bde9df8f505c97755399220e",
+      "fetched_at": "2026-01-01T00:00:00Z",
+      "http_status": 200
+    }
+  ]
+}

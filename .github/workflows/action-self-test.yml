@@ -1,0 +1,69 @@
+name: action-self-test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  pass-case:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: receipts
+        with:
+          claims: examples/self-test/claims-pass.json
+          sources: examples/self-test/sources.json
+          out: receipts-pass
+          refetch: "false"
+          min_match_rate: "1.0"
+          fail_on_mismatch: "true"
+          upload_artifact: "true"
+          artifact_name: receipts-pass
+          comment_on_pr: "false"
+      - name: Check outputs
+        run: |
+          test "${{ steps.receipts.outputs.verdict }}" = "pass"
+          test "${{ steps.receipts.outputs.mismatch_count }}" = "0"
+          test "${{ steps.receipts.outputs.match_rate }}" = "1.0"
+
+  mismatch-fails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: receipts
+        continue-on-error: true
+        with:
+          claims: examples/self-test/claims-mismatch.json
+          sources: examples/self-test/sources.json
+          out: receipts-mismatch
+          refetch: "false"
+          min_match_rate: "1.0"
+          fail_on_mismatch: "true"
+          upload_artifact: "true"
+          artifact_name: receipts-mismatch
+          comment_on_pr: "false"
+      - name: Action must fail and still report outputs
+        run: |
+          test "${{ steps.receipts.outcome }}" = "failure"
+          test "${{ steps.receipts.outputs.verdict }}" = "needs_fix"
+          test "${{ steps.receipts.outputs.mismatch_count }}" = "1"
+
+  mismatch-allowed-when-thresholds-relax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        id: receipts
+        with:
+          claims: examples/self-test/claims-mismatch.json
+          sources: examples/self-test/sources.json
+          out: receipts-mismatch-allowed
+          refetch: "false"
+          min_match_rate: "0.0"
+          fail_on_mismatch: "false"
+          upload_artifact: "false"
+          comment_on_pr: "false"
+      - name: Job passes despite a mismatch
+        run: |
+          test "${{ steps.receipts.outputs.verdict }}" = "needs_fix"
+          test "${{ steps.receipts.outputs.mismatch_count }}" = "1"

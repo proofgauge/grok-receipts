@@ -1,0 +1,34 @@
+{
+  "report_id": "self-test-mismatch",
+  "requirements": [
+    {
+      "id": "R1",
+      "question": "Is Auto Review enabled at shipment?"
+    },
+    {
+      "id": "R2",
+      "question": "How many requests per day are in the plan?"
+    }
+  ],
+  "claims": [
+    {
+      "id": "C1",
+      "requirement": "R1",
+      "source": "S1",
+      "tier": "primary",
+      "statement": "Auto Review is enabled at shipment.",
+      "quote": "The device ships with Auto Review enabled."
+    },
+    {
+      "id": "C2",
+      "requirement": "R2",
+      "source": "S1",
+      "tier": "primary",
+      "statement": "The plan includes 9,999 requests per day. [planted error]",
+      "quote": "The plan includes 9,999 requests per day.",
+      "numbers": [
+        "9,999"
+      ]
+    }
+  ]
+}

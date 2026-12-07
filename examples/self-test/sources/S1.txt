@@ -1,0 +1,5 @@
+Example Source
+
+The device ships with Auto Review enabled.
+Routines can run on a schedule.
+The plan includes 1,000 requests per day.

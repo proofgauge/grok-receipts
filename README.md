@@ -48,8 +48,44 @@ The idea that every claim must be grounded in the given source, and that answeri
 
 MIT License.
 
+
+## GitHub Action
+
+A composite action that runs the same deterministic check in GitHub Actions. It calls no API and no model. Checkout your repository first, then:
+
+```yaml
+name: receipts
+on: [push, pull_request]
+permissions:
+  contents: read
+  # pull-requests: write   # only if comment_on_pr is true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: proofgauge/grok-receipts@v0.2.0
+        id: receipts
+        with:
+          claims: path/to/claims.json
+          sources: path/to/sources.json
+          out: receipts
+          refetch: false
+          min_match_rate: "1.0"
+          fail_on_mismatch: true
+          upload_artifact: true
+          comment_on_pr: false
+      - run: echo "verdict ${{ steps.receipts.outputs.verdict }} rate ${{ steps.receipts.outputs.match_rate }}"
+```
+
+Inputs: `claims` and `sources` are required. `refetch` (default `false`) is the only option that uses the network. `min_match_rate` (0 to 1, default `1.0`) and `fail_on_mismatch` (default `true`) decide whether the job fails. `upload_artifact` (default `true`) uploads the ledger directory. `comment_on_pr` (default `false`) posts a summary on the pull request using `GITHUB_TOKEN` only (`github_token` input, default `github.token`). No other secrets are used. If you turn comments on, add `pull-requests: write` to the workflow `permissions`.
+
+Outputs: `match_rate`, `mismatch_count`, `verdict`. The job summary also gets a Markdown table, and the ledger is written to `out`.
+
+This repository runs the action against a self-written example.org fixture in `.github/workflows/action-self-test.yml`.
+
 ## 日本語での短い説明
 
 grok-receipts は、AI の調査レポートに書かれた引用文と数字が、保存した出典ページに本当にあるかを、決まった規則で照合します。照合そのものに API もモデルも使いません。同じ入力なら、毎回同じ結果になります。
 
-出典ページの全文は、著作権の都合でこのリポジトリに含めていません。デモは `examples/grok-docs/refetch.sh` で公開ページを取り直してから実行してください。2026-12-07 に取得したページに対する台帳（`ledger.md` / `ledger.json`）だけ同梱しています。ライセンスは MIT です。
+出典ページの全文は、著作権の都合でこのリポジトリに含めていません。デモは `examples/grok-docs/refetch.sh` で公開ページを取り直してから実行してください。2026-12-07 に取得したページに対する台帳（`ledger.md` / `ledger.json`）だけ同梱しています。GitHub Action もあり、同じ照合を CI で実行できます。照合に API もモデルも使いません。ライセンスは MIT です。

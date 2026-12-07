@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
-# Fetched pages belong to their publishers. Re-fetch them instead of committing copies.
-examples/*/sources/
+# Fetched third-party pages belong to their publishers. Re-fetch them instead of committing copies.
+examples/grok-docs/sources/
 examples/*/receipts/receipts.zip
