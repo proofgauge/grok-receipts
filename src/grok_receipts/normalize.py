@@ -1,9 +1,12 @@
 """Fixed normalization rules. Changing these changes results, so they are versioned."""
 
+from bisect import bisect_left, bisect_right
+from decimal import Decimal
+from functools import cached_property
 import re
 import unicodedata
 
-NORMALIZATION_VERSION = "1"
+NORMALIZATION_VERSION = "2"
 
 _QUOTES = {
     "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
@@ -23,26 +26,113 @@ def normalize_text(s: str) -> str:
     return s.casefold()
 
 
-# A number token: optional sign, digits with optional thousands separators, optional decimals.
-_NUM = re.compile(r"(?<![\w.])[-+]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|(?<![\w.,])[-+]?\d+(?:\.\d+)?")
+# Scan whole candidates first, *including* malformed groups and exponents.
+# Otherwise 1,20,0 or 1e-5 could silently supply evidence for a smaller token.
+_PREFIX = r"(?:[+-] ?)?(?:[$€£¥] ?(?:[+-] ?)?)?"
+_CANDIDATE = re.compile(
+    _PREFIX + r"(?:\d+|\.\d+)(?:[.,_]\d+| \d{3}(?!\d)| ?[-+/:] ?\d+)*"
+    r"(?:e[+-]?\d+)?(?: ?[%円])?"
+)
+_QUANTITY = re.compile(
+    r"(?P<sign>[+-]?) ?(?:(?P<currency>[$€£¥]) ?(?P<after>[+-]?) ?)?"
+    r"(?P<amount>(?:\d{1,3}(?P<sep>[, ])\d{3}(?:(?P=sep)\d{3})*|\d+)(?:\.\d+)?|\.\d+)"
+    r"(?: ?(?P<suffix>[%円]))?"
+)
 
 
-def parse_number(s: str):
-    """Parse a number written like '1,000', '2.5', '7%'. Returns float or None."""
-    s = unicodedata.normalize("NFKC", str(s)).strip().replace("%", "").replace("$", "")
-    s = s.replace(",", "").replace("_", "")
-    try:
-        return float(s)
-    except ValueError:
+def _quantity(token):
+    match = _QUANTITY.fullmatch(token)
+    if not match or (match["currency"] and match["suffix"]) or (match["sign"] and match["after"]):
         return None
+    digits = match["amount"].replace(",", "").replace(" ", "")
+    sign = match["sign"] or match["after"] or ""
+    return Decimal(sign + digits), match["currency"] or match["suffix"] or ""
+
+
+def parse_quantity(value):
+    """Exact value and unit marker. Percentages are in percentage points."""
+    return _quantity(normalize_text(str(value)))
+
+
+def parse_number(s):
+    """The Decimal magnitude with sign, or None for an unsupported format."""
+    quantity = parse_quantity(s)
+    return quantity[0] if quantity is not None else None
+
+
+def _word(c):
+    # Leave Japanese/Chinese text searchable without space-based segmentation.
+    return (c.isalnum() or c == "_") and not (
+        "\u3040" <= c <= "\u30ff" or "\u3400" <= c <= "\u9fff"
+    )
+
+
+def _inside_word(text, pos):
+    if pos <= 0 or pos >= len(text):
+        return False
+    if _word(text[pos - 1]) and _word(text[pos]):
+        return True
+    # "can" in "can't" and "refundable" in "non-refundable" reverse the meaning.
+    for i in (pos - 1, pos):
+        if 0 < i < len(text) - 1 and text[i] in "-'" and _word(text[i - 1]) and _word(text[i + 1]):
+            return True
+    return False
+
+
+class SourceText:
+    """A normalized source. All offsets and numeric evidence refer to this text."""
+
+    def __init__(self, raw):
+        self.text = normalize_text(raw)
+        self.starts = []
+        self.ends = []
+        self.quantities = {}
+        for match in _CANDIDATE.finditer(self.text):
+            start, end = match.span()
+            i = len(self.starts)
+            self.starts.append(start)
+            self.ends.append(end)
+            quantity = _quantity(match[0])
+            if quantity is None or _inside_word(self.text, start) or _inside_word(self.text, end):
+                continue
+            # Reject unsupported sign or unit combinations instead of dropping them.
+            if start and self.text[start - 1] in "+-.$€£¥%":
+                continue
+            if end < len(self.text) and self.text[end] in "$€£¥%":
+                continue
+            self.quantities[i] = quantity
+
+    def _cuts_token(self, pos):
+        i = bisect_right(self.starts, pos) - 1
+        return i >= 0 and self.starts[i] < pos < self.ends[i]
+
+    def quote_span(self, quote):
+        """First complete occurrence of the normalized quote, skipping partial hits."""
+        start = self.text.find(quote)
+        while start != -1:
+            end = start + len(quote)
+            if not any(self._cuts_token(i) or _inside_word(self.text, i) for i in (start, end)):
+                return start, end
+            start = self.text.find(quote, start + 1)
+        return None
+
+    @cached_property
+    def _page_evidence(self):
+        return self.evidence((0, len(self.text)))
+
+    def evidence(self, span=None):
+        """First source occurrence of each quantity wholly inside the selected span."""
+        if span is None:
+            return self._page_evidence
+        found = {}
+        first = bisect_left(self.starts, span[0])
+        last = bisect_right(self.ends, span[1])
+        for i in range(first, last):
+            if i in self.quantities:
+                found.setdefault(self.quantities[i], [self.starts[i], self.ends[i]])
+        return found
 
 
 def numbers_in(text: str):
-    """All numeric values that appear in text (after NFKC)."""
-    t = unicodedata.normalize("NFKC", text)
-    out = []
-    for m in _NUM.finditer(t):
-        v = parse_number(m.group(0))
-        if v is not None:
-            out.append(v)
-    return out
+    """Signed Decimal values from complete source tokens, in document order."""
+    return [quantity[0] for quantity in SourceText(text).quantities.values()]

@@ -1,6 +1,6 @@
 # grok-receipts
 
-**Built with Grok.** Written with Grok Bot; meant to run next to Grok Bot. Verification calls no API and no model.
+**Originally built with Grok Bot.** Verification runs locally and calls no API or model.
 
 Receipts for AI research reports. For each claim, grok-receipts checks whether the quoted text and the numbers really appear in the saved source page. It uses fixed rules, so the same inputs always give the same result. If the report says something was not found, that is recorded as an answer, not hidden.
 
@@ -9,7 +9,22 @@ Receipts for AI research reports. For each claim, grok-receipts checks whether t
 - One wrong quote or number marks the whole report **needs_fix**. Per-claim match rate is reported separately.
 - Output: `ledger.md` (for people), `ledger.json` (for tools), `receipts.zip` (to hand to another AI or a colleague).
 
-## 30-second demo
+## Offline demo
+
+From the repository root, use the included synthetic sample and Python 3.9 or newer.
+
+```sh
+PYTHONPATH=src python3 -m grok_receipts.cli verify \
+  --claims examples/self-test/claims-pass.json \
+  --sources examples/self-test/sources.json \
+  --out receipts
+```
+
+Open `receipts/ledger.md` to inspect each check. Replace `claims-pass.json` with `claims-mismatch.json` to see a failed check and exit code 1. Use a different `--out` directory to keep both runs. Run all offline tests with `PYTHONPATH=src python3 -m unittest discover -s tests -v`.
+
+The ZIP contains the original report inputs and full text of sources used for verification. Review it before sharing or uploading it as a CI artifact.
+
+## Historical Grok documentation demo
 
 The demo checks a sample report about Grok's own documentation ([examples/grok-docs](examples/grok-docs)). It has two planted errors and one paraphrase with no quote.
 
@@ -28,7 +43,9 @@ The result for the pages fetched on 2026-12-07 is in [receipts/ledger.md](exampl
 
 1. **Fetch** (the only step that uses the network): `grok-receipts fetch --id S1 --url <URL> --sources sources.json` saves the page as text and records its URL, HTTP status, time and SHA-256.
 2. **List claims**: each claim has a requirement, a source id, a tier (`primary`, `secondary`, `estimate`), and an exact `quote` and/or `numbers`. A claim can instead be `"status": "not_found"`. Your Grok Bot can write this file; see [bot-template](bot-template/).
-3. **Verify** (offline): quotes are matched after fixed normalization (Unicode NFKC, quote and dash forms, whitespace, case). Numbers given with a quote must appear inside that quote; numbers without a quote are only looked for page-wide, and the ledger says so.
+3. **Verify** offline. Normalization v2 checks complete quote boundaries, signs and unit markers. `7%` cannot match part of `17%`, and `$7`, `7` and `7%` are distinct. Numeric comparisons use exact decimals. A quoted number must occur within the matched source span. Without a quote, a weaker page-wide search is recorded.
+
+Every match records the normalized source offsets. See [file formats and examples](docs/FORMAT.md) for supported number spellings, how to read offsets and limitations.
 
 Results per claim: `match`, `mismatch`, `unverifiable` (nothing checkable, or the file changed), `unreachable` (page not fetched), `not_found` (declared by the report).
 
@@ -80,7 +97,9 @@ jobs:
 
 Inputs: `claims` and `sources` are required. `refetch` (default `false`) is the only option that uses the network. `min_match_rate` (0 to 1, default `1.0`) and `fail_on_mismatch` (default `true`) decide whether the job fails. `upload_artifact` (default `true`) uploads the ledger directory. `comment_on_pr` (default `false`) posts a summary on the pull request using `GITHUB_TOKEN` only (`github_token` input, default `github.token`). No other secrets are used. If you turn comments on, add `pull-requests: write` to the workflow `permissions`.
 
-Outputs: `match_rate`, `mismatch_count`, `verdict`. The job summary also gets a Markdown table, and the ledger is written to `out`.
+The example pins the historical v0.2.0 release. To try the changes in this checkout, see the local `uses: ./` example in [the self-test workflow](.github/workflows/action-self-test.yml). For another repository, pin a reviewed commit containing the changes.
+
+The current checkout compares `min_match_rate` against exact counts. A requirement without any answer always fails the job, even with relaxed thresholds. An explicit `not_found` counts as an answer. Outputs are `match_rate`, `mismatch_count` and `verdict`. The summary includes a Markdown table, and the ledger is written to `out`.
 
 This repository runs the action against a self-written example.org fixture in `.github/workflows/action-self-test.yml`.
 
@@ -88,4 +107,6 @@ This repository runs the action against a self-written example.org fixture in `.
 
 grok-receipts は、AI の調査レポートに書かれた引用文と数字が、保存した出典ページに本当にあるかを、決まった規則で照合します。照合そのものに API もモデルも使いません。同じ入力なら、毎回同じ結果になります。
 
-出典ページの全文は、著作権の都合でこのリポジトリに含めていません。デモは `examples/grok-docs/refetch.sh` で公開ページを取り直してから実行してください。2026-12-07 に取得したページに対する台帳（`ledger.md` / `ledger.json`）だけ同梱しています。GitHub Action もあり、同じ照合を CI で実行できます。照合に API もモデルも使いません。ライセンスは MIT です。
+上の「Offline demo」は同梱の架空データだけで実行できます。照合規則 v2 は `17%` の一部を `7%` と誤認せず、符号や通貨、割合も区別します。引用文を指定した場合は、出典中でその引用文に一致した範囲に数字があるかを確認します。台帳の `@開始..終了` は正規化後の文字位置で、先頭を 0 とし、終了位置の文字を含みません。
+
+検証用 ZIP には入力ファイルと照合に使った出典の全文が入ります。共有前に内容と利用条件をご確認ください。実在する Grok の文書を使った旧デモは、2026-12-07 に照合した台帳のみ同梱しています。ライセンスは MIT です。

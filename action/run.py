@@ -7,6 +7,8 @@ network use is when the refetch input is true.
 from __future__ import annotations
 
 import json
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 import os
 import sys
 from pathlib import Path
@@ -17,34 +19,45 @@ if _SRC.is_dir() and str(_SRC) not in sys.path:
     sys.path.insert(0, str(_SRC))
 
 from grok_receipts.fetch import fetch
-from grok_receipts.render import write_outputs
+from grok_receipts.render import cell, describe_checks, format_rate, write_outputs
 from grok_receipts.verify import InputError, verify
 
 
 def _truthy(value: str) -> bool:
-    return value.strip().lower() in ("1", "true", "yes", "on")
+    normalized = value.strip().lower()
+    if normalized in ("1", "true", "yes", "on"):
+        return True
+    if normalized in ("0", "false", "no", "off"):
+        return False
+    raise InputError(f"expected a boolean, got {value!r}")
 
 
-def _parse_rate(value: str) -> float:
+def _parse_rate(value: str) -> Decimal:
     try:
-        rate = float(value.strip())
-    except ValueError as e:
+        rate = Decimal(value.strip())
+    except InvalidOperation as e:
         raise InputError(
             f"min_match_rate must be a number between 0 and 1, got {value!r}"
         ) from e
-    if rate < 0 or rate > 1:
+    if not rate.is_finite() or rate < 0 or rate > 1:
         raise InputError(f"min_match_rate must be between 0 and 1, got {value!r}")
     return rate
 
 
-def fail_reasons(ledger: dict, min_match_rate: float, fail_on_mismatch: bool) -> list:
+def fail_reasons(ledger: dict, min_match_rate: Decimal, fail_on_mismatch: bool) -> list:
     reasons = []
-    mismatches = int(ledger.get("counts", {}).get("mismatch", 0))
+    missing = sum(not r["has_answer"] for r in ledger.get("requirements", []))
+    if missing:
+        reasons.append(f"{missing} unanswered requirement(s)")
+    counts = ledger["counts"]
+    mismatches = counts.get("mismatch", 0)
     if fail_on_mismatch and mismatches > 0:
         reasons.append(f"mismatch_count is {mismatches}")
-    rate = ledger.get("claim_match_rate")
-    if rate is not None and rate < min_match_rate:
-        reasons.append(f"match_rate {rate} is below min_match_rate {min_match_rate}")
+    total = sum(counts.values()) - counts.get("not_found", 0)
+    if total:
+        rate = Fraction(counts.get("match", 0), total)
+        if rate < min_match_rate:
+            reasons.append(f"match_rate {rate} is below min_match_rate {min_match_rate}")
     return reasons
 
 
@@ -65,15 +78,13 @@ def write_outputs_file(path, values: dict) -> None:
 
 def render_summary(ledger: dict, reasons=None) -> str:
     reasons = reasons or []
-    rate = ledger.get("claim_match_rate")
-    rate_s = "" if rate is None else str(rate)
     counts = ledger.get("counts") or {}
     mismatch = int(counts.get("mismatch", 0))
     lines = [
         "# grok-receipts",
         "",
         f"- Verdict: **{ledger.get('verdict')}**",
-        f"- Match rate: {rate_s if rate_s else 'n/a'} (declared 'not found' claims are excluded)",
+        f"- Match rate: {format_rate(ledger)} (declared 'not found' claims are excluded)",
         f"- Mismatch count: {mismatch}",
         f"- Counts: {', '.join(f'{k}={v}' for k, v in counts.items()) or 'none'}",
     ]
@@ -81,14 +92,10 @@ def render_summary(ledger: dict, reasons=None) -> str:
         lines.append("- Job failed because: " + "; ".join(reasons))
     lines += ["", "## Claims", "", "| id | result | source | checks |", "|---|---|---|---|"]
     for c in ledger.get("claims") or []:
-        checks = "; ".join(
-            f"{ch.get('kind')}={ch.get('result')}"
-            + (f"({ch.get('scope')})" if ch.get("scope") else "")
-            for ch in c.get("checks") or []
-        ) or (c.get("note") or "")
+        checks = describe_checks(c)
         src = c.get("url") or c.get("source") or ""
-        lines.append(f"| {c.get('id')} | {c.get('result')} | {src} | {checks} |")
-    lines.append("")
+        lines.append(f"| {cell(c['id'])} | {c['result']} | {cell(src)} | {checks} |")
+    lines.extend(["", "@start..end uses normalized characters, zero-based and end-exclusive.", ""])
     return "\n".join(lines)
 
 
@@ -121,10 +128,10 @@ def run(env: dict) -> int:
         if _truthy(env.get("INPUT_REFETCH", "false") or "false"):
             refetch_sources(Path(sources))
         ledger = verify(claims, sources)
-    except InputError as e:
+        write_outputs(ledger, out, claims, sources)
+    except (InputError, OSError) as e:
         print(f"input error: {e}", file=sys.stderr)
         return 3
-    write_outputs(ledger, out, claims, sources)
     reasons = fail_reasons(ledger, min_rate, fail_mismatch)
     rate = ledger.get("claim_match_rate")
     outputs = {

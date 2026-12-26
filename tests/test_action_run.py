@@ -1,6 +1,6 @@
 """Tests for the GitHub Action runner (no network, no model)."""
 
-import os
+from decimal import Decimal
 import sys
 import tempfile
 import unittest
@@ -73,8 +73,46 @@ class ActionRunTests(unittest.TestCase):
 
     def test_invalid_min_match_rate(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = self._env(tmp, "claims-pass.json", min_match_rate="2")
+            for rate in ("2", "NaN", "Infinity", "-0.1", "invalid"):
+                with self.subTest(rate=rate):
+                    env = self._env(tmp, "claims-pass.json", min_match_rate=rate)
+                    self.assertEqual(run(env), 3)
+
+    def test_typo_cannot_silently_disable_mismatch_check(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._env(tmp, "claims-mismatch.json", min_match_rate="0", fail_on_mismatch="treu")
             self.assertEqual(run(env), 3)
+
+    def test_thresholds_use_counts_instead_of_rounded_rates(self):
+        ledger = {"counts": {"match": 2, "unverifiable": 1, "not_found": 1}, "claim_match_rate": 0.6667}
+        self.assertTrue(fail_reasons(ledger, Decimal("0.6667"), False))
+        self.assertFalse(fail_reasons(ledger, Decimal("0.6666"), False))
+        ledger = {"counts": {"match": 30000, "unreachable": 1}, "claim_match_rate": 1.0}
+        self.assertTrue(fail_reasons(ledger, Decimal("1.0"), False))
+        summary = render_summary(ledger)
+        self.assertIn("99.99% (30000/30001)", summary)
+        self.assertNotIn("100%", summary)
+
+    def test_missing_requirement_blocks_even_a_relaxed_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._env(tmp, "claims-pass.json", min_match_rate="0", fail_on_mismatch="false")
+            path = Path(tmp) / "claims.json"
+            path.write_text(
+                '{"requirements":[{"id":"r1"},{"id":"r2"}],"claims":['
+                '{"id":"c1","requirement":"r1","status":"not_found"}]}', encoding="utf-8")
+            env["INPUT_CLAIMS"] = str(path)
+            self.assertEqual(run(env), 1)
+            self.assertIn("unanswered requirement", Path(env["GITHUB_STEP_SUMMARY"]).read_text(encoding="utf-8"))
+            self.assertIn("verdict=needs_fix", Path(env["GITHUB_OUTPUT"]).read_text(encoding="utf-8"))
+
+    def test_declared_not_found_alone_has_no_rate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = self._env(tmp, "claims-pass.json")
+            path = Path(tmp) / "claims.json"
+            path.write_text('{"claims":[{"id":"c1","status":"not_found"}]}', encoding="utf-8")
+            env["INPUT_CLAIMS"] = str(path)
+            self.assertEqual(run(env), 0)
+            self.assertIn("match_rate=\n", Path(env["GITHUB_OUTPUT"]).read_text(encoding="utf-8"))
 
     def test_render_summary_has_table(self):
         text = render_summary(
