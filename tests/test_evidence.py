@@ -196,6 +196,42 @@ class EvidenceTests(unittest.TestCase):
             z.extractall(replay)
         self.assertEqual(verify(replay / "claims.json", replay / "sources.json"), ledger)
 
+    def test_locked_zip_restores_both_previous_ledgers(self):
+        previous = self.ledger("before", claim(quote="before"))
+        archive = write_outputs(previous, self.out, self.claims, self.sources)
+        before = {p.name: p.read_bytes() for p in self.out.iterdir()}
+        updated = self.ledger("after", claim(quote="after"))
+        replace = Path.replace
+
+        def locked(path, destination):
+            if destination == archive:
+                raise PermissionError("in use")
+            return replace(path, destination)
+
+        with patch.object(Path, "replace", locked), self.assertRaises(PermissionError):
+            write_outputs(updated, self.out, self.claims, self.sources)
+        self.assertEqual(before, {p.name: p.read_bytes() for p in self.out.iterdir()})
+
+    def test_input_must_not_become_an_output(self):
+        self.out.mkdir()
+        self.claims = self.out / "ledger.json"
+        ledger = self.ledger("source", claim(quote="source"))
+        original = self.claims.read_bytes()
+        with self.assertRaisesRegex(InputError, "replace an input"):
+            write_outputs(ledger, self.out, self.claims, self.sources)
+        self.assertEqual(original, self.claims.read_bytes())
+        self.assertEqual([self.claims], list(self.out.iterdir()))
+
+    def test_archive_members_must_be_portable(self):
+        ledger = self.ledger("source", claim(quote="source"))
+        for name in ("Text.txt", "text.TXT/part"):
+            with self.subTest(name=name), patch(
+                "grok_receipts.render._source_files",
+                return_value=[("text.txt", b"source"), (name, b"source")],
+            ), self.assertRaisesRegex(InputError, "Conflicting receipt"):
+                write_outputs(ledger, self.out, self.claims, self.sources)
+            self.assertFalse(list(self.out.iterdir()))
+
     def test_changed_source_does_not_replace_previous_archive(self):
         ledger = self.ledger("before", claim(quote="before"))
         archive = write_outputs(ledger, self.out, self.claims, self.sources)

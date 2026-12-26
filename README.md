@@ -110,3 +110,13 @@ grok-receipts は、AI の調査レポートに書かれた引用文と数字が
 上の「Offline demo」は同梱の架空データだけで実行できます。照合規則 v2 は `17%` の一部を `7%` と誤認せず、符号や通貨、割合も区別します。引用文を指定した場合は、出典中でその引用文に一致した範囲に数字があるかを確認します。台帳の `@開始..終了` は正規化後の文字位置で、先頭を 0 とし、終了位置の文字を含みません。
 
 検証用 ZIP には入力ファイルと照合に使った出典の全文が入ります。共有前に内容と利用条件をご確認ください。実在する Grok の文書を使った旧デモは、2026-12-07 に照合した台帳のみ同梱しています。ライセンスは MIT です。
+
+## Replacing an evidence bundle
+
+Use a separate output folder for each set of inputs. The verifier checks
+that no output would replace a manifest, claim list or source. It rejects
+archive entries that collide after Unicode normalization and case folding,
+including file/directory conflicts. It prepares both ledgers and the ZIP
+before replacing them, and restores earlier files after a failed rename.
+Keep room for temporary backups. Concurrent writers and a power failure
+during publication still require separate recovery.

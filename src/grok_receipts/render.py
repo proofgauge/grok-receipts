@@ -3,6 +3,8 @@
 import hashlib
 from html import escape
 import json
+import shutil
+import unicodedata
 from pathlib import Path
 import tempfile
 import zipfile
@@ -107,6 +109,38 @@ def _source_files(ledger, base):
             included.add(name)
 
 
+def _validate_outputs(targets, inputs):
+    for target in targets:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise InputError(f"{target.name}: choose a regular output file")
+        for source in inputs:
+            if (source.resolve() == target.resolve()
+                    or (target.exists() and source.exists() and source.samefile(target))):
+                raise InputError(f"{target.name}: output would replace an input file")
+
+
+def _publish(stage, targets):
+    backups = stage / "previous"
+    backups.mkdir()
+    for path in targets:
+        if path.exists():
+            shutil.copy2(path, backups / path.name)
+            (stage / path.name).chmod(path.stat().st_mode & 0o777)
+    published = []
+    try:
+        for path in targets:
+            (stage / path.name).replace(path)
+            published.append(path)
+    except BaseException:
+        for path in reversed(published):
+            backup = backups / path.name
+            if backup.exists():
+                backup.replace(path)
+            else:
+                path.unlink(missing_ok=True)
+        raise
+
+
 def write_outputs(ledger: dict, out_dir, claims_path=None, sources_path=None):
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -115,10 +149,26 @@ def write_outputs(ledger: dict, out_dir, claims_path=None, sources_path=None):
         "ledger.md": to_markdown(ledger).encode(),
     }
     zpath = out / "receipts.zip"
+    inputs = [Path(path) for path in (claims_path, sources_path) if path]
+    if sources_path:
+        base = Path(sources_path).parent
+        inputs.extend(source_path(base, entry) for entry in ledger["sources"])
+    targets = [out / name for name in (*files, zpath.name)]
+    _validate_outputs(targets, inputs)
     with tempfile.TemporaryDirectory(dir=out) as tmp:
         archive = Path(tmp) / zpath.name
         with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+            # Archives may be unpacked on case-insensitive filesystems.
+            members = set()
+            directories = set()
+
             def add(name, data: bytes):
+                key = unicodedata.normalize("NFC", name).casefold()
+                parents = {p.as_posix() for p in Path(key).parents if p.as_posix() != "."}
+                if key in members or key in directories or parents & members:
+                    raise InputError(f"Conflicting receipt archive path: {name}")
+                members.add(key)
+                directories.update(parents)
                 info = zipfile.ZipInfo(name, date_time=(2000, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
                 z.writestr(info, data)
@@ -141,6 +191,7 @@ def write_outputs(ledger: dict, out_dir, claims_path=None, sources_path=None):
                 "Only text files read and verified for this report are included. See verified_sha256 in ledger.json.\n"
             ).encode())
         for name, data in files.items():
-            (out / name).write_bytes(data)
-        archive.replace(zpath)
+            (Path(tmp) / name).write_bytes(data)
+        _validate_outputs(targets, inputs)
+        _publish(Path(tmp), targets)
     return zpath
