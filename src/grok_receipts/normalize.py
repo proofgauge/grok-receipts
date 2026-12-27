@@ -1,36 +1,54 @@
 """Fixed normalization rules. Changing these changes results, so they are versioned."""
 
+import re
+import unicodedata
 from bisect import bisect_left, bisect_right
 from decimal import Decimal
 from functools import cached_property
-import re
-import unicodedata
 
-NORMALIZATION_VERSION = "2"
+NORMALIZATION_VERSION = "3"
 
 _QUOTES = {
     "\u2018": "'", "\u2019": "'", "\u201a": "'", "\u201b": "'",
     "\u201c": '"', "\u201d": '"', "\u201e": '"', "\u201f": '"',
     "\u300c": '"', "\u300d": '"', "\u300e": '"', "\u300f": '"',
 }
-_DASHES = {"\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2013": "-", "\u2014": "-", "\u2212": "-"}
+_DASHES = {"\u2010": "-", "\u2011": "-", "\u2212": "-"}
+_PROSE_DASH = re.compile(r"[‒–—](?! ?(?:\d|\.\d|[$€£¥]))")
+_SCRIPT_SIGNS = "⁺⁻₊₋"
 _WS = re.compile(r"\s+")
 
 
+def _nfkc(text):
+    """Keep non-decimal numerals and raised/lowered signs out of decimal runs."""
+    if text.isascii():
+        return text
+    parts = []
+    start = 0
+    for i, char in enumerate(text):
+        # Whole-string NFKC would turn 10⁶ into 106 and a footnote into a digit.
+        if unicodedata.category(char) == "No" or char in _SCRIPT_SIGNS:
+            parts.append(unicodedata.normalize("NFKC", text[start:i]))
+            parts.append(char)
+            start = i + 1
+    parts.append(unicodedata.normalize("NFKC", text[start:]))
+    return "".join(parts)
+
+
 def normalize_text(s: str) -> str:
-    """NFKC, unify quotes and dashes, collapse whitespace, casefold."""
-    s = unicodedata.normalize("NFKC", s)
+    """Fold compatible text without manufacturing amounts or minus signs."""
+    s = _nfkc(s)
     s = "".join(_QUOTES.get(c, _DASHES.get(c, c)) for c in s)
     s = s.replace("\u00a0", " ")
     s = _WS.sub(" ", s).strip()
-    return s.casefold()
+    return _PROSE_DASH.sub("-", s).casefold()
 
 
 # Scan whole candidates first, *including* malformed groups and exponents.
 # Otherwise 1,20,0 or 1e-5 could silently supply evidence for a smaller token.
-_PREFIX = r"(?:[+-] ?)?(?:[$€£¥] ?(?:[+-] ?)?)?"
+_PREFIX = r"(?:[+‒–—-] ?)?(?:[$€£¥] ?(?:[+‒–—-] ?)?)?"
 _CANDIDATE = re.compile(
-    _PREFIX + r"(?:\d+|\.\d+)(?:[.,_]\d+| \d{3}(?!\d)| ?[-+/:] ?\d+)*"
+    _PREFIX + r"(?:\d+|\.\d+)(?:[.,_]\d+| \d{3}(?!\d)| ?[-+/:⁄‒–—] ?\d+)*"
     r"(?:e[+-]?\d+)?(?: ?[%円])?"
 )
 _QUANTITY = re.compile(
@@ -62,7 +80,7 @@ def parse_number(s):
 
 def _word(c):
     # Leave Japanese/Chinese text searchable without space-based segmentation.
-    return (c.isalnum() or c == "_") and not (
+    return (c.isalnum() or c == "_" or c in _SCRIPT_SIGNS) and not (
         "\u3040" <= c <= "\u30ff" or "\u3400" <= c <= "\u9fff"
     )
 

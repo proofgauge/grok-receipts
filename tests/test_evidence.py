@@ -1,14 +1,14 @@
 """Regression coverage with synthetic, local source files only."""
 
+import json
+import tempfile
+import unittest
+import zipfile
 from contextlib import redirect_stderr
 from decimal import Decimal
 from io import StringIO
-import json
 from pathlib import Path
-import tempfile
-import unittest
 from unittest.mock import patch
-import zipfile
 
 from grok_receipts.cli import main
 from grok_receipts.normalize import SourceText, normalize_text, numbers_in, parse_number
@@ -87,6 +87,42 @@ class EvidenceTests(unittest.TestCase):
     def test_missing_quote_prevents_matching_page_number(self):
         result = self.check("Total 7%.", quote="Total 8%.", numbers=["7%", "8%"])
         self.assertEqual([c["result"] for c in result["checks"]], ["mismatch"] * 3)
+
+    def test_raised_digits_never_extend_an_amount_or_exponent(self):
+        for source, flattened, prefix in (
+            ("$500¹", "$5001", "$500"), ("10⁶", "106", "10"),
+            ("10⁻⁶", "10-6", "10"), ("2₃", "23", "2"), ("1½", "11⁄2", "1"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(self.check(source, quote=flattened)["result"], "mismatch")
+                self.assertEqual(self.check(flattened, quote=source)["result"], "mismatch")
+                self.assertEqual(self.check(source, quote=prefix)["result"], "mismatch")
+                self.assertEqual(self.check(source, quote=source)["result"], "match")
+                self.assertEqual(numbers_in(source), [])
+                self.assertIsNone(parse_number(source))
+
+    def test_numeric_footnote_cannot_supply_page_or_quote_evidence(self):
+        wrong = "Revenue is $5001."
+        text = "Revenue is $500¹."
+        for quote in ({}, {"quote": text}, {"quote": wrong}):
+            with self.subTest(quote=quote):
+                result = self.check(text, numbers=["$5001"], **quote)
+                self.assertEqual(result["checks"][-1]["result"], "mismatch")
+        self.assertEqual(self.check(wrong, numbers=["$500¹"])["result"], "unverifiable")
+
+    def test_distinguish_punctuation_from_minus_and_keep_unicode_offsets(self):
+        for dash in "‒–—":
+            text = f"Revenue {dash} $125."
+            self.assertEqual(self.check(text, quote="Revenue - $125.")["result"], "mismatch")
+            self.assertEqual(self.check(text, numbers=["-$125"])["result"], "mismatch")
+            self.assertEqual(numbers_in(f"12 {dash} 14"), [])
+        text = "１０⁶ then Ｓｔｒａße — fee −＄１２５."
+        ledger = self.ledger(text, claim(quote="Strasse - fee -$125.", numbers=["-$125"]))
+        self.assertEqual(ledger["normalization_version"], "3")
+        result = ledger["claims"][0]
+        self.assertEqual(result["result"], "match")
+        lo, hi = result["checks"][1]["span"]
+        self.assertEqual(normalize_text(text)[lo:hi], "-$125")
 
     def test_units_and_signs_survive_page_and_quote_matching(self):
         for text, expected, incorrect in (

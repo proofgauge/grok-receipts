@@ -43,7 +43,9 @@ The result for the pages fetched on 2026-12-07 is in [receipts/ledger.md](exampl
 
 1. **Fetch** (the only step that uses the network): `grok-receipts fetch --id S1 --url <URL> --sources sources.json` saves the page as text and records its URL, HTTP status, time and SHA-256.
 2. **List claims**: each claim has a requirement, a source id, a tier (`primary`, `secondary`, `estimate`), and an exact `quote` and/or `numbers`. A claim can instead be `"status": "not_found"`. Your Grok Bot can write this file; see [bot-template](bot-template/).
-3. **Verify** offline. Normalization v2 checks complete quote boundaries, signs and unit markers. `7%` cannot match part of `17%`, and `$7`, `7` and `7%` are distinct. Numeric comparisons use exact decimals. A quoted number must occur within the matched source span. Without a quote, a weaker page-wide search is recorded.
+3. **Verify** offline. Normalization v3 checks complete quote boundaries, signs and unit markers. `7%` cannot match part of `17%`, and `$7`, `7` and `7%` are distinct. Numeric comparisons use exact decimals. A quoted number must occur within the matched source span. Without a quote, a weaker page-wide search is recorded.
+
+Check footnotes and exponents by hand. The verifier preserves `$500¹` and `10⁶` in literal quotes and rejects `$5001` and `106` as evidence for them. Full-width decimals such as `１２５` still match `125`.
 
 Every match records the normalized source offsets. See [file formats and examples](docs/FORMAT.md) for supported number spellings, how to read offsets and limitations.
 
@@ -107,7 +109,7 @@ This repository runs the action against a self-written example.org fixture in `.
 
 grok-receipts は、AI の調査レポートに書かれた引用文と数字が、保存した出典ページに本当にあるかを、決まった規則で照合します。照合そのものに API もモデルも使いません。同じ入力なら、毎回同じ結果になります。
 
-上の「Offline demo」は同梱の架空データだけで実行できます。照合規則 v2 は `17%` の一部を `7%` と誤認せず、符号や通貨、割合も区別します。引用文を指定した場合は、出典中でその引用文に一致した範囲に数字があるかを確認します。台帳の `@開始..終了` は正規化後の文字位置で、先頭を 0 とし、終了位置の文字を含みません。
+上の「Offline demo」は同梱の架空データだけで実行できます。照合規則 v3 は `17%` の一部を `7%` と誤認せず、符号や通貨、割合も区別します。`10⁶` の指数や `$500¹` の脚注はそのまま引用し、意味は人が確認してください。引用文を指定した場合は、出典中でその引用文に一致した範囲に数字があるかを確認します。台帳の `@開始..終了` は正規化後の文字位置で、先頭を 0 とし、終了位置の文字を含みません。
 
 検証用 ZIP には入力ファイルと照合に使った出典の全文が入ります。共有前に内容と利用条件をご確認ください。実在する Grok の文書を使った旧デモは、2026-12-07 に照合した台帳のみ同梱しています。ライセンスは MIT です。
 

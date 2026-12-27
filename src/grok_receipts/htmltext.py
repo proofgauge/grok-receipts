@@ -34,5 +34,5 @@ def html_to_text(html: str) -> str:
     p = _Extractor()
     p.feed(html)
     p.close()
-    lines = [" ".join(l.split()) for l in "".join(p.parts).splitlines()]
-    return "\n".join(l for l in lines if l)
+    lines = [" ".join(line.split()) for line in "".join(p.parts).splitlines()]
+    return "\n".join(line for line in lines if line)
