@@ -27,10 +27,10 @@ def main(argv=None):
         return 0 if e["http_status"] == 200 else 2
     try:
         ledger = verify(a.claims, a.sources)
-    except InputError as e:
+        z = write_outputs(ledger, a.out, a.claims, a.sources)
+    except (InputError, OSError) as e:
         print(f"input error: {e}", file=sys.stderr)
         return 3
-    z = write_outputs(ledger, a.out, a.claims, a.sources)
     print(f"verdict: {ledger['verdict']}  counts: {ledger['counts']}  -> {z}")
     return 0 if ledger["verdict"] == "pass" else 1
 
